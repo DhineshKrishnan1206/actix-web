@@ -10,13 +10,9 @@ use actix_service::{boxed, Service};
 use base64::prelude::*;
 
 use crate::{
-    client::{
-        ClientConfig, ConnectInfo, Connector, ConnectorService, TcpConnectError, TcpConnection,
-    },
-    connect::DefaultConnector,
-    error::SendRequestError,
-    middleware::{NestTransform, Redirect, Transform},
-    Client, ConnectRequest, ConnectResponse,
+    Client, ConnectRequest, ConnectResponse, client::{
+        ClientConfig, ConnectInfo, Connector, ConnectorService, TcpConnectError, TcpConnection, proxy::get_proxy_config,
+    }, connect::DefaultConnector, error::SendRequestError, middleware::{NestTransform, Redirect, Transform}
 };
 
 /// An HTTP Client builder
@@ -283,6 +279,9 @@ where
         if let Some(val) = self.local_address {
             connector = connector.local_address(val);
         }
+
+        let proxy = get_proxy_config();
+        connector = connector.proxy(proxy);
 
         let connector = DefaultConnector::new(connector.finish());
         let connector = boxed::rc_service(self.middleware.new_transform(connector));

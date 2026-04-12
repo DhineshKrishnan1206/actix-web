@@ -1,5 +1,7 @@
 use std::{net::IpAddr, time::Duration};
 
+use crate::client::proxy::Proxy;
+
 const DEFAULT_H2_CONN_WINDOW: u32 = 1024 * 1024 * 2; // 2MB
 const DEFAULT_H2_STREAM_WINDOW: u32 = 1024 * 1024; // 1MB
 
@@ -15,6 +17,7 @@ pub(crate) struct ConnectorConfig {
     pub(crate) conn_window_size: u32,
     pub(crate) stream_window_size: u32,
     pub(crate) local_address: Option<IpAddr>,
+    pub(crate) proxy: Option<Proxy>
 }
 
 impl Default for ConnectorConfig {
@@ -29,6 +32,7 @@ impl Default for ConnectorConfig {
             conn_window_size: DEFAULT_H2_CONN_WINDOW,
             stream_window_size: DEFAULT_H2_STREAM_WINDOW,
             local_address: None,
+            proxy: None
         }
     }
 }

@@ -1,7 +1,7 @@
 use std::{
     fmt,
     future::Future,
-    net::IpAddr,
+    net::{IpAddr, ToSocketAddrs},
     pin::Pin,
     rc::Rc,
     task::{Context, Poll},
@@ -21,6 +21,8 @@ use actix_tls::connect::{
 use futures_core::{future::LocalBoxFuture, ready};
 use http::Uri;
 use pin_project_lite::pin_project;
+
+use crate::client::proxy::Proxy;
 
 use super::{
     config::ConnectorConfig,
@@ -426,7 +428,7 @@ where
         let timeout = self.config.timeout;
 
         let tcp_service_inner =
-            TcpConnectorInnerService::new(self.connector, timeout, local_address);
+            TcpConnectorInnerService::new(self.connector, timeout, local_address, self.config.proxy.clone());
 
         #[allow(clippy::redundant_clone)]
         let tcp_service = TcpConnectorService {
@@ -691,6 +693,11 @@ where
 
         ConnectorServicePriv { tcp_pool, tls_pool }
     }
+
+    pub fn proxy(mut self, proxy: Proxy) -> Self{
+        self.config.proxy = Some(proxy);
+        self
+    }
 }
 
 /// tcp service for map `TcpConnection<Uri, Io>` type to `(Io, Protocol)`
@@ -866,14 +873,16 @@ pub struct TcpConnectorInnerService<S: Clone> {
     service: S,
     timeout: Duration,
     local_address: Option<std::net::IpAddr>,
+    proxy: Option<Proxy>
 }
 
 impl<S: Clone> TcpConnectorInnerService<S> {
-    fn new(service: S, timeout: Duration, local_address: Option<std::net::IpAddr>) -> Self {
+    fn new(service: S, timeout: Duration, local_address: Option<std::net::IpAddr>, proxy: Option<Proxy>) -> Self {
         Self {
             service,
             timeout,
             local_address,
+            proxy
         }
     }
 }
@@ -892,7 +901,22 @@ where
 
     fn call(&self, req: Connect) -> Self::Future {
         let mut req = ConnectInfo::new(req.uri).set_addr(req.addr);
+        if let Some(ref proxy) = self.proxy{
+            if let Some(proxy_uri) = proxy.proxy_for_url(req.request()){
+                if let Some(proxy_host) = proxy_uri.host(){
+                    let proxy_port = proxy_uri.port_u16().unwrap_or(80);
 
+                    let addr = (proxy_host, proxy_port)
+                        .to_socket_addrs()
+                        .ok()
+                        .and_then(|mut addrs| addrs.next());
+                    if let Some(addr) = addr {
+                        req = req.set_addr(addr);
+                    }
+                }
+            }
+        }
+        
         if let Some(local_addr) = self.local_address {
             req = req.set_local_addr(local_addr);
         }

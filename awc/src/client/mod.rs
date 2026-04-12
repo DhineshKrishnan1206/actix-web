@@ -18,6 +18,7 @@ mod error;
 mod h1proto;
 mod h2proto;
 mod pool;
+pub(crate) mod proxy;
 
 pub use self::{
     connection::{Connection, ConnectionIo},
